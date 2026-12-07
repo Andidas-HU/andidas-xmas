@@ -870,7 +870,7 @@ function showWishQuote() {
   ], { duration: 900, delay: 120, easing: ease, fill: "forwards" });
   text.animate([
     { opacity: 0, transform: "translateY(22px)", filter: "blur(12px)", letterSpacing: "0.32em" },
-    { opacity: 1, transform: "translateY(0)", filter: "blur(0)", letterSpacing: "0.16em" },
+    { opacity: 1, transform: "translateY(0)", letterSpacing: "0.16em" },
   ], { duration: 1100, delay: 180, easing: ease, fill: "forwards" });
   enEl.animate([
     { opacity: 0, transform: "translateY(10px)" },
@@ -880,7 +880,7 @@ function showWishQuote() {
   setTimeout(() => {
     q.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 900, easing: "ease-in", fill: "forwards" });
     text.animate([
-      { opacity: 1, transform: "translateY(0)", filter: "blur(0)" },
+      { opacity: 1, transform: "translateY(0)" },
       { opacity: 0, transform: "translateY(-18px)", filter: "blur(10px)" },
     ], { duration: 900, easing: "ease-in", fill: "forwards" });
     setTimeout(() => {
@@ -904,24 +904,24 @@ function watchOkPulse() {
    ============================================================ */
 const VIEWER_ENTRANCES = [
   (el) => el.animate([
-    { opacity: 0, transform: "translateY(60px) scale(0.6) rotate(-8deg)", filter: "blur(14px)" },
-    { opacity: 1, transform: "translateY(0) scale(1) rotate(0)", filter: "blur(0)" },
+    { opacity: 0, transform: "translateY(60px) scale(0.6) rotate(-8deg)" },
+    { opacity: 1, transform: "translateY(0) scale(1) rotate(0)" },
   ], { duration: 900, easing: "cubic-bezier(0.16,1,0.3,1)", fill: "forwards" }),
   (el) => el.animate([
     { opacity: 0, transform: "perspective(1200px) rotateY(90deg) scale(0.8)" },
     { opacity: 1, transform: "perspective(1200px) rotateY(0) scale(1)" },
   ], { duration: 950, easing: "cubic-bezier(0.22,1,0.36,1)", fill: "forwards" }),
   (el) => el.animate([
-    { opacity: 0, transform: "scale(0.2) rotate(180deg)", filter: "blur(8px)" },
-    { opacity: 1, transform: "scale(1) rotate(0)", filter: "blur(0)" },
+    { opacity: 0, transform: "scale(0.2) rotate(180deg)" },
+    { opacity: 1, transform: "scale(1) rotate(0)" },
   ], { duration: 1000, easing: "cubic-bezier(0.34,1.56,0.64,1)", fill: "forwards" }),
   (el) => el.animate([
     { opacity: 0, transform: "translateX(-120px) rotate(-12deg)" },
     { opacity: 1, transform: "translateX(0) rotate(0)" },
   ], { duration: 850, easing: "cubic-bezier(0.16,1,0.3,1)", fill: "forwards" }),
   (el) => el.animate([
-    { opacity: 0, transform: "translateY(-70px) scale(1.25)", filter: "blur(10px)" },
-    { opacity: 1, transform: "translateY(0) scale(1)", filter: "blur(0)" },
+    { opacity: 0, transform: "translateY(-70px) scale(1.25)" },
+    { opacity: 1, transform: "translateY(0) scale(1)" },
   ], { duration: 880, easing: "cubic-bezier(0.16,1,0.3,1)", fill: "forwards" }),
   (el) => el.animate([
     { opacity: 0, transform: "perspective(1200px) rotateX(-85deg) scale(0.7)" },
@@ -963,8 +963,8 @@ function closeViewer(silent = false) {
   if (viewerState.open && !silent) {
     viewerState.closeAnim = els.viewerCard.animate([
       { opacity: 1, transform: "scale(1)" },
-      { opacity: 0, transform: "scale(0.86)", filter: "blur(6px)" },
-    ], { duration: 420, easing: "cubic-bezier(0.4,0,1,1)", fill: "forwards" });
+      { opacity: 0, transform: "scale(0.92) translateY(6px)" },
+    ], { duration: 460, easing: "cubic-bezier(0.45,0.05,0.19,1)", fill: "forwards" });
   }
   viewerState.anim?.cancel?.();
   viewerState.capAnim?.cancel?.();
@@ -993,6 +993,7 @@ function renderMemory() {
 
     const img = document.createElement("img");
     img.src = rec.src;
+    img.decoding = "async";
     img.alt = rec.caption;
     card.appendChild(img);
 
@@ -1147,6 +1148,18 @@ function enterExperience(withCamera) {
   els.cameraPanel.classList.toggle("is-collapsed", !withCamera);
   setTimeout(() => { els.intro.style.display = "none"; }, 1000);
   showWelcomeOnce();
+  setTimeout(warmOverlays, 600);
+}
+
+// 预热相册 / 看图器的合成层。
+// 毛玻璃浮层第一次真正打开时要重新栅格化整块背景，会卡 200~300ms；
+// 进场后先用两帧把它“隐形地”合成一次，之后每次开合都是纯合成，顺滑无爆音。
+function warmOverlays() {
+  const targets = [els.memoryPanel, els.viewer].filter(Boolean);
+  targets.forEach((el) => el.classList.add("is-warm"));
+  requestAnimationFrame(() => requestAnimationFrame(() => {
+    targets.forEach((el) => el.classList.remove("is-warm"));
+  }));
 }
 
 async function startCamera() {

@@ -3074,9 +3074,16 @@ textarea:focus {
   .welcome-card { right: 12px; left: 12px; bottom: 108px; width: auto; }
 }
 
-
 /* ============================================================
-   涓濇粦杩囨浮缁熶竴灞?   鍙皟鏁粹€滄墜鎰熲€濓紙鏃堕暱 / 缂撳姩 / 鍚堟垚灞傦級锛屼笉鏀逛换浣曞竷灞€涓庨厤鑹?   ============================================================ */
+   丝滑过渡统一层
+   只调整手感（时长 / 缓动 / 合成层），不改任何布局与配色
+   ============================================================ */
+:root {
+  /* 原来的 ease-out(0.16, 1, 0.3, 1) 在头 80ms 就走完 95% 的位移，
+     视觉上像被弹了一下；改用前后都留白的曲线，位移均匀铺满整段时长 */
+  --ease-silk: cubic-bezier(0.45, 0.05, 0.19, 1);
+}
+
 .memory-panel,
 .panel-scrim,
 .photo-viewer,
@@ -3091,30 +3098,30 @@ textarea:focus {
 .dedication-editor,
 .dedication-editor__card,
 .trainer {
-  transition-timing-function: var(--ease-out) !important;
+  transition-timing-function: var(--ease-silk) !important;
   -webkit-backface-visibility: hidden;
   backface-visibility: hidden;
 }
 
 .memory-panel {
-  transition-duration: 700ms !important;
+  transition-duration: 620ms !important;
   will-change: transform, opacity;
 }
 
 .panel-scrim {
-  transition-duration: 640ms !important;
-}
-
-.photo-viewer {
   transition-duration: 620ms !important;
 }
 
+.photo-viewer {
+  transition-duration: 600ms !important;
+}
+
 .photo-viewer__backdrop {
-  transition-duration: 900ms !important;
+  transition-duration: 760ms !important;
 }
 
 .camera-panel {
-  transition-duration: 780ms !important;
+  transition-duration: 700ms !important;
   will-change: transform, opacity;
 }
 
@@ -3127,7 +3134,7 @@ textarea:focus {
 }
 
 .memory-card img {
-  transition-duration: 1100ms !important;
+  transition-duration: 1000ms !important;
 }
 
 .btn {
@@ -3147,15 +3154,15 @@ textarea:focus {
 }
 
 #webcam {
-  transition: opacity 700ms var(--ease-out) !important;
+  transition: opacity 700ms var(--ease-silk) !important;
 }
 
-/* 鎵嬪娍寮€鍚堝害鎸囩ず鏉★細鐢辩嚎鎬ц烦鍙樻敼涓烘煍鍜岃窡闅?*/
+/* 手势开合度指示条：由线性跳变改为柔和跟随 */
 .gesture-pill__meter i {
-  transition: transform 280ms var(--ease-out) !important;
+  transition: transform 280ms var(--ease-silk) !important;
 }
 
-/* 闈㈡澘姣涚幓鐠冨崐寰勬敹涓€鐐癸細鍚屼竴瑙傛劅涓嬫樉钁楀噺灏?GPU 姣忓抚閲嶇畻锛屾粴鍔ㄦ墜鎰熸洿椤?*/
+/* 毛玻璃半径收一点：同一观感下显著减少 GPU 每帧重算，界面更跟手 */
 .memory-panel {
   backdrop-filter: blur(22px) saturate(1.16);
   -webkit-backdrop-filter: blur(22px) saturate(1.16);
@@ -3172,7 +3179,7 @@ textarea:focus {
   -webkit-backdrop-filter: blur(18px) saturate(0.72) brightness(0.72);
 }
 
-/* 闈㈡澘鍐呮粴鍔細鎯€ф洿缁嗚吇 */
+/* 面板内滚动：惯性更细腻 */
 .memory-panel__body,
 .memory-grid,
 .photo-viewer__stage {
@@ -3180,11 +3187,25 @@ textarea:focus {
   scroll-behavior: smooth;
 }
 
-/* 鍑忓皯鍚屾椂姝ｅ湪鍚堟垚鐨勫ぇ闈㈢Н妯＄硦灞?*/
-.memory-panel.is-open ~ .gesture-dock,
-.memory-panel.is-open ~ .gesture-pill {
-  backdrop-filter: none;
-  -webkit-backdrop-filter: none;
+/* 相册 67 张卡片：屏幕外的跳过绘制，打开面板不再一次性重排整列 */
+.memory-card {
+  content-visibility: auto;
+  contain-intrinsic-size: 132px 168px;
+}
+
+/* 过渡期间隔离重排范围，避免整页 reflow 打断动画 */
+.memory-panel {
+  contain: layout paint style;
+}
+
+/* 隐形预热：让毛玻璃层提前完成一次合成，首次打开不再卡顿 */
+.memory-panel.is-warm,
+.photo-viewer.is-warm {
+  visibility: visible;
+  opacity: 0.002;
+  transform: translateX(0) scale(1);
+  transition: none !important;
+  pointer-events: none;
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -184,6 +184,7 @@ let fpsFrames = 0;
 // 暂停场景渲染把 GPU 全留给界面过渡，滚动和开合才会真正丝滑
 let overlayOpen = false;
 let overlayPollAt = -1;
+let frameTick = 0;
 
 const VERT = `
   attribute vec3 aTree;
@@ -603,7 +604,10 @@ function animate() {
       ".memory-panel.is-open, .photo-viewer.is-open, .dedication-editor.is-open"
     );
   }
-  if (overlayOpen) return;
+  // 浮层打开时不彻底停渲染，而是降到 ~20fps 继续出帧：
+  // 既省下大部分 GPU，又让渲染管线保持热态，关闭时才不会因为重新预热而顿一下
+  frameTick += 1;
+  if (overlayOpen && frameTick % 3 !== 0) return;
 
   renderer.render(scene, camera);
 }
