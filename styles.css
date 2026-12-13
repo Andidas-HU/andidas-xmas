@@ -3361,8 +3361,8 @@ textarea:focus {
 .showcase__caption {
   font-family: var(--serif-zh);
   font-size: clamp(13px, 1.1vw, 15px);
-  letter-spacing: 0.22em;
-  color: var(--ivory-soft);
+  letter-spacing: 0.2em;
+  color: rgba(248, 240, 221, 0.82);
   transition: opacity 420ms var(--ease-silk), transform 420ms var(--ease-silk);
 }
 
