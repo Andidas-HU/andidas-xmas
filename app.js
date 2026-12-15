@@ -69,19 +69,6 @@ const els = {
   cinemaExit: $("cinema-exit"),
   welcomeCard: $("welcome-card"),
   welcomeClose: $("welcome-close"),
-  showcase: $("showcase"),
-  showcaseBtn: $("showcase-btn"),
-  showcaseStage: $("showcase-stage"),
-  showcaseA: $("showcase-a"),
-  showcaseB: $("showcase-b"),
-  showcaseIndex: $("showcase-index"),
-  showcaseTotal: $("showcase-total"),
-  showcaseCaption: $("showcase-caption"),
-  showcaseProgress: $("showcase-progress"),
-  showcasePrev: $("showcase-prev"),
-  showcaseNext: $("showcase-next"),
-  showcasePlay: $("showcase-play"),
-  showcaseClose: $("showcase-close"),
 };
 /* --------------------- 状态 --------------------- */
 let handLandmarker = null;
@@ -96,7 +83,6 @@ let trailCtx = els.trail.getContext("2d");
 const pinchStates = [false, false];
 const pointStates = [false, false];   // 指向迟滞状态，防止边界抖动
 const okStates = [false, false];      // OK 迟滞状态
-const victoryStates = [false, false]; // 比耶（✌）迟滞状态
 // 迟滞「宽松保持」的最长时长：超过就强制过期清零。
 // 根因：宽松保持条件让旧手势赖着不走，以前只有「手移出画面」的无手分支才清零，
 // 所以切换手势必须把手移出去。现在超时自动过期，切换无需再移手。
@@ -104,7 +90,6 @@ const HYST_HOLD_MS = 140;
 const pinchSince = [0, 0];
 const pointSince = [0, 0];
 const okSince = [0, 0];
-const victorySince = [0, 0];
 let viewerState = { open: false, id: null, anim: null, capAnim: null, closeAnim: null };
 let viewerAutoCloseTimer = null;
 
@@ -120,8 +105,6 @@ let lastPalmAngleTime = 0;
 let smoothSpin = 0;
 let okPrev = false;          // 上一帧 OK 状态，用于边沿触发
 let okCooldownUntil = 0;     // OK 触发冷却
-let victoryPrev = false;     // 上一帧比耶状态
-let victoryCooldownUntil = 0; // 比耶触发冷却
 let currentLandmarks = [];  // 当前帧手部关键点，供全屏追踪可视化使用
 let leadHandIdx = 0;        // 主导手索引（做「9」手势检测用）
 let trackingVisible = true; // 全屏追踪可视化开关（V 键切换）
@@ -142,15 +125,11 @@ function resetGestureState() {
   pinchStates[0] = pinchStates[1] = false;
   pointStates[0] = pointStates[1] = false;
   okStates[0] = okStates[1] = false;
-  victoryStates[0] = victoryStates[1] = false;
   pinchSince[0] = pinchSince[1] = 0;
   pointSince[0] = pointSince[1] = 0;
   okSince[0] = okSince[1] = 0;
-  victorySince[0] = victorySince[1] = 0;
   okPrev = false;
   okCooldownUntil = 0;
-  victoryPrev = false;
-  victoryCooldownUntil = 0;
   lastPalmAngle = null;
   lastPalmAngleTime = 0;
   smoothSpin = 0;
@@ -202,15 +181,11 @@ bus.on("ui:reset-gesture", () => {
   pinchStates[0] = pinchStates[1] = false;
   pointStates[0] = pointStates[1] = false;
   okStates[0] = okStates[1] = false;
-  victoryStates[0] = victoryStates[1] = false;
   pinchSince[0] = pinchSince[1] = 0;
   pointSince[0] = pointSince[1] = 0;
   okSince[0] = okSince[1] = 0;
-  victorySince[0] = victorySince[1] = 0;
   okPrev = false;
   okCooldownUntil = 0;
-  victoryPrev = false;
-  victoryCooldownUntil = 0;
   lastPalmAngle = null;
   lastPalmAngleTime = 0;
   smoothSpin = 0;
@@ -452,19 +427,8 @@ function classifyHand(lm, handIdx) {
   else if (wasPoint && tHand - pointSince[handIdx] > HYST_HOLD_MS) point = false;
   pointStates[handIdx] = point;
 
-  // 比耶（✌）：食指 + 中指伸直，无名指与小指明显收着。
-  //   只用来「开关巡览 + 切下一张」，其余手势的语义完全不动，
-  //   所以判据宁可严格一点（避免张开手掌的中间瞬间被误判）。
-  const wasVictory = victoryStates[handIdx];
-  const vStrict = exts[0] > 0.62 && exts[1] > 0.62 && exts[2] < 0.40 && exts[3] < 0.46;
-  const vLoose = exts[0] > 0.50 && exts[1] > 0.50 && exts[2] < 0.54 && exts[3] < 0.60;
-  let victory = wasVictory ? vLoose : vStrict;
-  if (vStrict) victorySince[handIdx] = tHand;
-  else if (wasVictory && tHand - victorySince[handIdx] > HYST_HOLD_MS) victory = false;
-  victoryStates[handIdx] = victory;
-
   // 互斥：OK(心愿文案) 优先，抑制指向/捏合，避免一个手势同时触发多种效果。
-  if (ok) { point = false; pinch = false; victory = false; }
+  if (ok) { point = false; pinch = false; }
   okStates[handIdx] = ok;
 
   const cx = (lm[0].x + lm[5].x + lm[9].x + lm[13].x + lm[17].x) / 5;
@@ -484,7 +448,7 @@ function classifyHand(lm, handIdx) {
   const palmAngle = angleH + diff * 0.5;
 
   return {
-    openness, pinch, point, ok, victory, indexBend, indexReach, palmAngle, exts, thumbOpen, pinchRatio,
+    openness, pinch, point, ok, indexBend, indexReach, palmAngle, exts, thumbOpen, pinchRatio,
     palm: { x: cx, y: cy },
     pinchPoint: { x: (lm[4].x + lm[8].x) / 2, y: (lm[4].y + lm[8].y) / 2 },
     index: { x: lm[8].x, y: lm[8].y },
@@ -509,18 +473,14 @@ function updateGesture(results) {
     gesture.spin = smoothSpin;
     gesture.spinActive = false;
     gesture.ok = false;
-    gesture.victory = false;
     okPrev = false;
-    victoryPrev = false;
     lastPalmAngle = null;
     pointStates[0] = pointStates[1] = false;
     pinchStates[0] = pinchStates[1] = false;
     okStates[0] = okStates[1] = false;
-    victoryStates[0] = victoryStates[1] = false;
     pointSince[0] = pointSince[1] = 0;
     pinchSince[0] = pinchSince[1] = 0;
     okSince[0] = okSince[1] = 0;
-    victorySince[0] = victorySince[1] = 0;
     gesture.pathActive = false;
     gesture.mode = "idle";
     renderDebug("未检测到手\n把手伸到摄像头前试试");
@@ -528,7 +488,7 @@ function updateGesture(results) {
   }
 
   const hs = list.map((lm, i) => classifyHand(lm, i));
-  for (let i = hs.length; i < 2; i++) { pinchStates[i] = false; pointStates[i] = false; okStates[i] = false; victoryStates[i] = false; }
+  for (let i = hs.length; i < 2; i++) { pinchStates[i] = false; pointStates[i] = false; okStates[i] = false; }
 
   // 平滑张合度与缩放，消除识别抖动
   const rawOpenness = hs.reduce((s, h) => s + h.openness, 0) / hs.length;
@@ -538,9 +498,6 @@ function updateGesture(results) {
   gesture.pinch = hs.some(h => h.pinch) && !okNow;
   gesture.point = hs.some(h => h.point) && !okNow;
   gesture.ok = okNow;
-  const victoryNow = hs.some(h => h.victory) && !okNow;
-  gesture.victory = victoryNow;
-  if (victoryNow) { gesture.point = false; gesture.pinch = false; }
 
   // OK 手势：从无到有时发一次脉冲（带冷却，避免持续触发）
   // 接管模式下交给 ML 层的边沿触发，这里跳过，避免同一手势触发两次文案
@@ -551,13 +508,6 @@ function updateGesture(results) {
     okCooldownUntil = tOk + 2600;
   }
   okPrev = okNow;
-
-  // 比耶：边沿触发一次「开巡览 / 切下一张」，冷却 1.1s 防止连跳
-  if (victoryNow && !victoryPrev && tOk > victoryCooldownUntil) {
-    gesture.victoryPulse++;
-    victoryCooldownUntil = tOk + 1100;
-  }
-  victoryPrev = victoryNow;
 
   // 主导手：优先正在指向的，其次捏合的
   let pointerIdx = hs.findIndex(h => h.point);
@@ -596,7 +546,7 @@ function updateGesture(results) {
   // 旋转与「食指主导」手势互斥：
   //   伸食指 / 捏合 / OK 时，掌心角度的变化不该被当成「旋掌」，
   //   避免「明明是伸食指却被识别成向右旋转」。
-  const indexLeading = gesture.point || gesture.pinch || gesture.ok || gesture.victory;
+  const indexLeading = gesture.point || gesture.pinch || gesture.ok;
   if (indexLeading) { smoothSpin = 0; spinActive = false; }
   if (!spinActive) smoothSpin *= 0.94;
   lastPalmAngle = pa;
@@ -634,9 +584,8 @@ function updateGesture(results) {
   if (gesture.palmPath.length > 48) gesture.palmPath.shift();
   gesture.pathActive = gesture.palmPath.length > 3;
 
-  // 模式优先级：OK > 比耶 > 指向 > 捏合 > 旋转 > 握拳/张开
+  // 模式优先级：OK > 指向 > 捏合 > 旋转 > 握拳/张开
   gesture.mode = gesture.ok ? "ok"
-    : gesture.victory ? "victory"
     : gesture.point ? "point"
     : gesture.pinch ? "pinch"
     : gesture.spinActive ? "spin"
@@ -838,7 +787,6 @@ function updateHUD() {
     spin: ["旋掌 · 转动", "顺 / 逆时针转动手掌，让树旋转", 0.7],
     point: ["指尖 · 牵引", "食指牵引星光，让光随笔尖流动", 1],
     ok: ["OK · 心愿", "星光四散，一句只给你的话", 1],
-    victory: ["比耶 · 巡览", "照片一张张居中，慢慢看", 0.95],
   }[gesture.mode] || ["等待手势", "", 0.2];
 
   els.gestureTitle.textContent = label[0];
@@ -950,26 +898,6 @@ function watchOkPulse() {
   }
 }
 
-// ✌ 比耶：巡览没开就打开并停在第一张；已经开着就翻到下一张
-let lastVictoryPulse = 0;
-function watchVictoryPulse() {
-  const pulse = gesture.victoryPulse;
-  // NaN 保护：初始化漏掉时也会把计数拉回 0，避免每帧都当成新脉冲
-  if (!Number.isFinite(pulse)) { gesture.victoryPulse = 0; lastVictoryPulse = 0; return; }
-  if (pulse === lastVictoryPulse) return;
-  lastVictoryPulse = pulse;
-  if (showcaseState.open) showcasePaint(showcaseState.index + 1);
-  else openShowcase(0);
-}
-
-// ✊ 握拳：把巡览收起来，回到树本身
-let lastFistMode = false;
-function watchShowcaseFist() {
-  const fist = gesture.handPresent && gesture.mode === "fist";
-  if (fist && !lastFistMode && showcaseState.open) closeShowcase();
-  lastFistMode = fist;
-}
-
 /* ============================================================
    七、大图查看器（每张照片不同的过渡动效）
    ============================================================ */
@@ -1051,188 +979,6 @@ function closeViewer(silent = false) {
 // 手动关闭入口（键盘/无障碍），展示后也会自动关闭
 els.viewerClose.addEventListener("click", () => closeViewer());
 els.viewer.querySelector(".photo-viewer__backdrop").addEventListener("click", () => closeViewer());
-
-/* ============================================================
-   七·六、单张巡览：✌ 比耶 → 照片一张一张居中慢慢看
-   —— 两张图层交替淡入淡出，只动 opacity / transform；
-      换图前先 decode，切图那一下不会有空白或卡帧
-   ============================================================ */
-const SHOWCASE_AUTO_MS = 4600;
-const showcaseState = { open: false, index: 0, front: 0, paused: false, timer: null };
-
-function showcaseFrame(i) { return i === 0 ? els.showcaseA : els.showcaseB; }
-
-function showcasePreload(list) {
-  list.forEach((rec) => {
-    if (!rec) return;
-    const img = new Image();
-    img.src = rec.src;
-    if (img.decode) img.decode().catch(() => {});
-  });
-}
-
-function showcaseRestartBar() {
-  const bar = els.showcaseProgress;
-  if (!bar) return;
-  bar.classList.remove("is-running");
-  void bar.offsetWidth;                      // 强制回流，让动画真正重启
-  if (showcaseState.open && !showcaseState.paused) bar.classList.add("is-running");
-}
-
-function showcaseSchedule() {
-  clearTimeout(showcaseState.timer);
-  if (!showcaseState.open || showcaseState.paused) return;
-  showcaseState.timer = setTimeout(() => {
-    if (!showcaseState.open || showcaseState.paused) return;
-    showcasePaint(showcaseState.index + 1);
-  }, SHOWCASE_AUTO_MS);
-}
-
-/** 把第 index 张放到前台，与旧图交叉淡入淡出 */
-function showcasePaint(index) {
-  const total = photos.length;
-  if (!total) return;
-  const next = ((index % total) + total) % total;
-  const incoming = showcaseState.front ^ 1;
-  const frame = showcaseFrame(incoming);
-  const img = frame.querySelector("img");
-  const rec = photos[next];
-  if (!rec) return;
-
-  img.getAnimations?.().forEach((a) => a.cancel());
-  img.src = rec.src;
-  els.showcaseIndex.textContent = String(next + 1).padStart(2, "0");
-  els.showcaseCaption.textContent = rec.caption || "回忆";
-
-  frame.classList.add("is-front");
-  showcaseFrame(showcaseState.front).classList.remove("is-front");
-  showcaseState.front = incoming;
-  showcaseState.index = next;
-
-  // 顺手把前后各一张也解好码，翻页永远不空
-  showcasePreload([photos[(next + 1) % total], photos[(next - 1 + total) % total]]);
-
-  showcaseRestartBar();
-  showcaseSchedule();
-}
-
-function openShowcase(startIndex = 0) {
-  if (!photos.length) {
-    showToast("还没有照片，先去「回忆」里放几张进来 ✦", 2800);
-    return;
-  }
-  closeMemory();
-  closeViewer(true);
-  els.showcaseTotal.textContent = String(photos.length).padStart(2, "0");
-  els.showcase.style.setProperty("--showcase-auto", SHOWCASE_AUTO_MS + "ms");
-
-  if (!showcaseState.open) {
-    showcaseState.open = true;
-    showcaseState.paused = false;
-    showcaseState.front = 0;
-    showcaseState.index = ((startIndex % photos.length) + photos.length) % photos.length;
-    els.showcase.classList.add("is-open");
-    els.showcase.classList.remove("is-paused");
-    els.showcase.setAttribute("aria-hidden", "false");
-    root.classList.add("is-showcasing");
-
-    // 首张直接落位，不做从无到有的位移，避免开场抖一下
-    const first = showcaseState.index;
-    els.showcaseA.classList.add("is-front");
-    els.showcaseB.classList.remove("is-front");
-    const img = els.showcaseA.querySelector("img");
-    img.getAnimations?.().forEach((a) => a.cancel());
-    img.src = photos[first].src;
-    els.showcaseIndex.textContent = String(first + 1).padStart(2, "0");
-    els.showcaseCaption.textContent = photos[first].caption || "回忆";
-    showcasePreload([photos[(first + 1) % photos.length], photos[(first - 1 + photos.length) % photos.length]]);
-    showcaseRestartBar();
-    showcaseSchedule();
-    showToast("✌ 比耶切下一张 · ✊ 握拳收起", 3000);
-    return;
-  }
-  showcasePaint(startIndex);
-}
-
-function closeShowcase() {
-  if (!showcaseState.open) return;
-  showcaseState.open = false;
-  clearTimeout(showcaseState.timer);
-  els.showcase.classList.remove("is-open", "is-paused");
-  els.showcase.setAttribute("aria-hidden", "true");
-  root.classList.remove("is-showcasing");
-  els.showcaseProgress.classList.remove("is-running");
-}
-
-function showcaseTogglePause() {
-  if (!showcaseState.open) return;
-  showcaseState.paused = !showcaseState.paused;
-  els.showcase.classList.toggle("is-paused", showcaseState.paused);
-  if (showcaseState.paused) {
-    clearTimeout(showcaseState.timer);
-    els.showcaseProgress.classList.remove("is-running");
-  } else {
-    showcaseRestartBar();
-    showcaseSchedule();
-  }
-}
-
-// —— 按钮 / 键盘 / 触屏 ——
-els.showcaseBtn?.addEventListener("click", () => {
-  if (showcaseState.open) closeShowcase();
-  else openShowcase(0);
-});
-els.showcaseClose?.addEventListener("click", closeShowcase);
-els.showcaseNext?.addEventListener("click", () => showcasePaint(showcaseState.index + 1));
-els.showcasePrev?.addEventListener("click", () => showcasePaint(showcaseState.index - 1));
-els.showcasePlay?.addEventListener("click", showcaseTogglePause);
-
-document.addEventListener("keydown", (e) => {
-  if (!showcaseState.open) return;
-  if (e.key === "Escape") {
-    e.preventDefault(); e.stopImmediatePropagation();
-    closeShowcase();
-  } else if (e.key === "ArrowRight" || e.key === " " || e.key === "Enter") {
-    e.preventDefault(); e.stopImmediatePropagation();
-    showcasePaint(showcaseState.index + 1);
-  } else if (e.key === "ArrowLeft") {
-    e.preventDefault(); e.stopImmediatePropagation();
-    showcasePaint(showcaseState.index - 1);
-  } else if (e.key === "p" || e.key === "P") {
-    e.preventDefault(); e.stopImmediatePropagation();
-    showcaseTogglePause();
-  }
-}, true);
-
-// 触屏 / 鼠标：左右滑动翻页，轻点空白处看下一张
-(() => {
-  let sx = 0, sy = 0, dragging = false;
-  els.showcaseStage.addEventListener("pointerdown", (e) => {
-    sx = e.clientX; sy = e.clientY; dragging = true;
-  });
-  els.showcaseStage.addEventListener("pointerup", (e) => {
-    if (!dragging) return;
-    dragging = false;
-    const dx = e.clientX - sx;
-    const dy = e.clientY - sy;
-    if (Math.abs(dx) > 46 && Math.abs(dx) > Math.abs(dy)) {
-      showcasePaint(showcaseState.index + (dx < 0 ? 1 : -1));
-    }
-  });
-  els.showcaseStage.addEventListener("pointercancel", () => { dragging = false; });
-})();
-
-// 照片增删后同步总数，并保证索引不越界
-bus.on("photo:added", () => {
-  els.showcaseTotal.textContent = String(photos.length).padStart(2, "0");
-});
-bus.on("photo:removed", () => {
-  els.showcaseTotal.textContent = String(photos.length).padStart(2, "0");
-  if (showcaseState.open) {
-    if (!photos.length) closeShowcase();
-    else if (showcaseState.index >= photos.length) showcasePaint(photos.length - 1);
-  }
-});
 
 /* ============================================================
    八、回忆面板（照片墙）
@@ -1529,8 +1275,6 @@ function startLoop() {
     drawTrail();
     updateHUD();
     watchOkPulse();
-    watchVictoryPulse();
-    watchShowcaseFist();
     updateTrainer(t);
   }
   requestAnimationFrame(frame);

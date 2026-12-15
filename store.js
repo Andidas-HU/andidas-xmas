@@ -27,11 +27,8 @@ export const gesture = {
   // OK 手势：粒子隐去 + 中央随机文案
   ok: false,            // 是否识别到 OK 手势
   okPulse: 0,           // 每次新触发 OK 递增，供文案层做一次性出场动画
-  // ✌ 比耶：照片一张张居中巡览
-  victory: false,       // 是否识别到比耶
-  victoryPulse: 0,      // 每次新比耶递增，边沿触发一次「开巡览 / 切下一张」
   wishActive: false,    // 文案正在展示（含手势收回后的展示期），粒子据此保持隐去
-  mode: "idle",         // idle | fist | open | pinch | point | spin | ok | victory
+  mode: "idle",         // idle | fist | open | pinch | point | spin | ok
   // 机器学习手势识别（gesture-learn.js 每帧写入）
   mlLabel: "",          // 当前识别出的类别 key
   mlConfidence: 0,      // 置信度 0..1
